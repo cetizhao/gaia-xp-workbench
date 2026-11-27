@@ -1,6 +1,6 @@
 # Spectra used in the fitting-band figure
 
-The figure uses one observed young star on each side of the K4 boundary. Each Gaia curve is the star's DR3 mean BP/RP spectrum. The X-shooter curves show a single observing night. Both instruments are plotted in units of the same star's X-shooter mean flux density at 700–900 nm. A difference in their absolute flux scale is therefore visible. [Figure](../fitting_bands.png)
+The figure uses one observed young star on each side of the K4 boundary. The two rows at the top compare the 386–474 nm bin edges on one wavelength scale. All 13 other bands are identical. Dark points in the blue panels show the mean projected X-shooter flux in each fitted interval. Each Gaia curve is the star's DR3 mean BP/RP spectrum. The X-shooter curves show a single observing night. Both instruments are plotted in units of the same star's X-shooter mean flux density at 700–900 nm. [Figure](../fitting_bands.png)
 
 | Star | Gaia DR3 source_id | X-shooter observation |
 |---|---|---|

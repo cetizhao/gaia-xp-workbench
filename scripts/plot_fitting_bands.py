@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch
+from matplotlib.patches import Rectangle
 import numpy as np
 
 from gaia_accretion.classical.spectral_bands import BAND_SETS
@@ -16,6 +16,29 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 STYLES = {"xshooter_1nm": ("#76736f", .75, "-", "X-shooter  ·  1 nm display bins"),
           "xshooter_projected": ("#c2601b", 1.55, "--", "X-shooter  ·  projected to XP resolution"),
           "gaia_dr3_mean": ("#15597b", 1.45, "-", "Gaia DR3  ·  observed mean XP")}
+COMMON = set(BAND_SETS["blue17"]) & set(BAND_SETS["broad16"])
+COLOURS = {"blue17": ("#246879", "#417f8c"), "broad16": ("#935136", "#a56442")}
+LIGHT = {"blue17": ("#c0dddd", "#ddeded"), "broad16": ("#e8cbba", "#f4e1d4")}
+
+
+def compare_blue_bins(fig, examples):
+    """在同一线性波长轴上画两种分箱，矩形边缘直接取自拟合配置。"""
+    ax = fig.add_axes([.235,.724,.739,.148])
+    ax.set(xlim=(338,475.5), ylim=(0,2))
+    ax.set_axis_off()
+    for i, (_, scheme, _, group, _) in enumerate(examples):
+        y = 1.40 - .93*i
+        ax.text(337, y, f"{group}   ·   {len(BAND_SETS[scheme])} bands", ha="right", va="center",
+                fontsize=10.5, color="#253e46")
+        for j, (lo, hi) in enumerate(BAND_SETS[scheme]):
+            if hi > 474:
+                continue
+            shared = (lo, hi) in COMMON
+            colour = "#e1e7e8" if shared else COLOURS[scheme][j % 2]
+            ax.add_patch(Rectangle((lo,y-.33),hi-lo,.66,facecolor=colour,edgecolor="white",lw=1.5))
+            ax.text((lo+hi)/2,y,f"{lo:g}–{hi:g}",ha="center",va="center",fontsize=10,
+                    color="#263f47" if shared else "white")
+    ax.text(375,.94,"excluded",ha="center",va="center",color="#66737a",fontsize=8.8)
 
 
 def main():
@@ -23,13 +46,17 @@ def main():
         records = list(csv.DictReader(stream))
     examples = [("V1098 Sco", "blue17", "V1098 Sco  ·  G9.5", "F0 to earlier than K4", "2024 Aug 11"),
                 ("Sz 114", "broad16", "Sz 114  ·  M4.8", "K4 through M8", "2011 Apr 23")]
-    fig, axes = plt.subplots(2,2,figsize=(12.8,7.2),gridspec_kw={"width_ratios":[1.77,1.]})
-    fig.subplots_adjust(left=.076,right=.985,bottom=.18,top=.802,hspace=.55,wspace=.155)
-    fig.text(.076,.947,"Where the continuum is fitted",fontsize=19,weight="semibold",color="#182c38")
+    fig, axes = plt.subplots(2,2,figsize=(13.,8.85),gridspec_kw={"width_ratios":[1.62,1.]})
+    fig.subplots_adjust(left=.076,right=.984,bottom=.154,top=.596,hspace=.58,wspace=.14)
+    fig.text(.075,.948,"Continuum fitting bands by spectral type",fontsize=20,weight="semibold",color="#182c38")
+    fig.text(.076,.904,"Only 386–474 nm is divided differently. The other 13 bands are identical.",fontsize=12)
+    fig.text(.076,.865,"Wavelength in nm",fontsize=9,color="#54646c")
+    compare_blue_bins(fig, examples)
     handles = [Line2D([],[],color=c,lw=w,ls=ls,label=t) for c,w,ls,t in STYLES.values()]
-    handles.append(Patch(facecolor="#d4e8e5",label="Fitted intervals"))
-    fig.legend(handles=handles,loc="upper left",bbox_to_anchor=(.07,.919),frameon=False,ncol=4,
-               fontsize=9.1,columnspacing=1.7,handlelength=2.5)
+    handles.append(Line2D([],[],marker="o",ms=4.6,mfc="#302e31",mec="white",ls="",
+                          label="Band mean of projected X-shooter"))
+    fig.legend(handles=handles,loc="upper left",bbox_to_anchor=(.069,.69),frameon=False,ncol=4,
+               fontsize=9.1,columnspacing=1.5,handlelength=2.35)
     for i,(name,scheme,title,range_text,date) in enumerate(examples):
         spectra={}
         for key in STYLES:
@@ -43,9 +70,11 @@ def main():
             for k,(lo,hi) in enumerate(windows):
                 if hi<limits[0] or lo>limits[1]:
                     continue
-                ax.axvspan(lo,hi,color=("#d5e8e5" if k%2==0 else "#e6f1ef"),lw=0,zorder=-2)
+                shared = (lo,hi) in COMMON
+                fill = ("#e3e9e9", "#edf1f1")[k%2] if shared else LIGHT[scheme][k%2]
+                ax.axvspan(lo,hi,color=fill,lw=0,zorder=-2)
                 for edge in (lo,hi):
-                    ax.axvline(edge,color="white",lw=.65,zorder=-1)
+                    ax.axvline(edge,color="white" if shared else COLOURS[scheme][0],lw=.65,zorder=-1)
             for key,(co,lw,ls,_) in STYLES.items():
                 w,f=spectra[key]
                 ax.plot(w,f/red,color=co,lw=lw,ls=ls,zorder=2 if key!="xshooter_1nm" else 1)
@@ -61,18 +90,23 @@ def main():
                 ax.annotate("Hα",xy=(656.3,.94),xycoords=("data","axes fraction"),
                             xytext=(5,-2),textcoords="offset points",fontsize=8.1,color="#53616a")
             else:
-                ax.set_title("Blue continuum",loc="left",fontsize=11.2,pad=7)
+                nblue = sum((lo,hi) not in COMMON for lo,hi in windows)
+                ax.set_title(f"Blue continuum   ·   {nblue} bands at 386–474 nm",loc="left",fontsize=11.2,pad=7)
                 bounds=sorted({v for a,b in windows if b<=474 for v in (a,b)})
                 ax.set_xticks(bounds)
+                for lo,hi in windows:
+                    if hi <= 474:
+                        take=(wx>=lo)&(wx<hi)&np.isfinite(fx)
+                        ax.plot((lo+hi)/2,np.mean(fx[take])/red,marker="o",ms=4.6,mfc="#302e31",
+                                mec="white",mew=.6,zorder=4)
                 ax.axvline(364.6,color="#47525b",ls=":",lw=1)
                 ax.text(.23,.93,"Balmer edge",transform=ax.transAxes,fontsize=8.2,va="top",color="#48565b")
             if i==1:
                 ax.set_xlabel("Wavelength (nm)",fontsize=9.7)
-    fig.text(.076,.088,"Each shaded interval supplies one mean flux density. White gaps are excluded. "
-             "Both spectra of each star share its X-shooter mean at 700–900 nm as the flux unit.",fontsize=8.8)
-    fig.text(.076,.055,"Common intervals beyond 474 nm have edges at 474, 514, 554, 594, 634  |  "
-             "678, 710, 746, 786, 826, 866, 906, 946 and 986 nm. "
-             "Gaia and X-shooter observed at different times.",fontsize=8.8)
+    fig.text(.076,.077,"Each shaded interval contributes one mean flux density. Grey intervals are shared. "
+             "From 474 nm onward their edges are 474, 514, 554, 594, 634  |  678, 710, 746, 786, 826, 866, 906, 946, 986 nm.",fontsize=8.45)
+    fig.text(.076,.042,"Gaia and X-shooter observed at different times. All curves for each star use its projected "
+             "X-shooter mean at 700–900 nm as the flux unit. Dark points show band means in the two blue panels.",fontsize=8.45)
     fig.savefig(DOCS/"fitting_bands.png",dpi=178,facecolor="white")
     plt.close(fig)
 
