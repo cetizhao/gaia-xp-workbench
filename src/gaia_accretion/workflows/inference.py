@@ -26,8 +26,9 @@ def infer_supported(model,anchor,center,dest,seed,support):
         fine.update(refinement=refinement,grid_log_evidence_change=change)
         np.savez_compressed(path,**fine)
         return key,fine
+    fixed = support[0] == support[1]
     for divisions in (32,64,128,256):
-        nodes=np.linspace(support[0],support[1],divisions+1)
+        nodes = np.array([center]) if fixed else np.linspace(support[0],support[1],divisions+1)
         jobs=[]
         for sp in nodes:
             key=f'{sp:.7f}'
@@ -44,6 +45,10 @@ def infer_supported(model,anchor,center,dest,seed,support):
         keys=[f'{sp:.7f}' for sp in nodes];gs=[grids[k] for k in keys]
         prior=spt_prior_mass(nodes,center,.5)
         joint=joint_mass(gs,prior,.5)
+        if fixed:
+            checks.append(dict(nodes=1, spt_mode="fixed",
+                               max_r_av_logz_change=float(gs[0]["grid_log_evidence_change"])))
+            break
         coarse_joint=joint_mass(gs[::2],spt_prior_mass(nodes[::2],center,.5),.5)
         zchange=max(abs(joint[z]-coarse_joint[z]) for z in ('logz_zero','logz_positive'))
         mchange=abs(nodes@joint['mass'].sum(axis=1)-nodes[::2]@coarse_joint['mass'].sum(axis=1))

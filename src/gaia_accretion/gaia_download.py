@@ -231,7 +231,9 @@ def calibrate_dr3(raw_path, source_id, destination, metadata_path=None):
         noise_factor_shape=list(factor.shape),flux_and_error_match_gaiaxpy=True,bp_rp_cross_covariance='assumed_zero',
         formal_covariance='Within-band coefficient covariance retained; no diagonal approximation',
         raw_sha256=digest(raw_path),fit_executed=False)
-    missing=[k for k in ('spt_num','av_mag','teff_k','prior_reference') if metadata.get(k) is None]
+    missing=[k for k in ('av_mag','teff_k','prior_reference') if metadata.get(k) is None]
+    if metadata.get('spt_num') is None and metadata.get('spectral_type') is None:
+        missing.insert(0, 'spt_num')
     if missing:
         audit.update(analysis_status='awaiting_priors',missing_priors=missing)
     else:

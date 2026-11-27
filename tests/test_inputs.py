@@ -19,6 +19,23 @@ def fixture():
     return wave, np.full(len(wave), 1e-15), np.ones(len(wave), bool), np.full((len(wave), 1), 1e-17), meta
 
 class SpectrumInputTests(unittest.TestCase):
+    def test_external_subtype_selects_bands_without_a_region(self):
+        wave, flux, mask, factor, meta = fixture()
+        del meta["spt_num"]
+        for subtype, scheme, count in (("F5", "blue17", 17), ("K3.5", "blue17", 17),
+                                       ("K4", "broad16", 16), ("M7.5", "broad16", 16)):
+            for region in ("Lupus", "Taurus", None):
+                info = work.inspect(work.validate_spectrum(wave, flux, mask, factor,
+                                    dict(meta, spectral_type=subtype, region=region)), spt_mode="fixed")
+                self.assertTrue(info["ready_for_fit"])
+                self.assertEqual(info["strategy"]["band_set"], scheme)
+                self.assertEqual(len(info["bands"]), count + 1)
+                self.assertEqual(info["strategy"]["spt_support"], [info["metadata"]["spt_num"]]*2)
+        for subtype in ("A2", "M8.5"):
+            info = work.inspect(work.validate_spectrum(wave, flux, mask, factor, dict(meta, spectral_type=subtype)))
+            self.assertFalse(info["ready_for_fit"])
+            self.assertIsNone(info["strategy"]["band_set"])
+
     def test_identity_never_roundtrips_through_float(self):
         for value in [6719035052475592576, 6.719035052475592e18, "6.719035e18", "00123"]:
             with self.subTest(value=value), self.assertRaises(ValueError):

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from .spectral_bands import fitting_strategy, metadata_spt
 
 from gaia_accretion.assets import asset_path
 from gaia_accretion import __version__
@@ -85,7 +86,8 @@ def validate_spectrum(wave, flux, mask, factor, metadata, files=()):
             raise ValueError(f"元数据缺少{key}")
     if meta.get("wavelength_unit") != "nm" or meta.get("flux_unit") != "W m-2 nm-1":
         raise ValueError("本入口要求波长nm、通量密度W m-2 nm-1；转换时须同步传播协方差")
-    for key in ("spt_num", "av_mag", "teff_k"):
+    meta["spt_num"] = metadata_spt(meta)
+    for key in ("av_mag", "teff_k"):
         if isinstance(meta.get(key), bool) or not isinstance(meta.get(key), (int, float)) or not math.isfinite(meta[key]):
             raise ValueError(f"元数据{key}必须是有限数值")
     if meta["av_mag"] < 0 or meta["teff_k"] <= 0:
@@ -140,21 +142,28 @@ def load_input(input_path, metadata_path):
             raise ValueError("error与协方差的边缘误差不一致")
     return result
 
-def inspect(spectrum):
-    from .fang_xp_broad import broad_projection, BROAD_WINDOWS
+def inspect(spectrum, bands=None, spt_mode=None):
+    from .fang_xp_broad import broad_projection
     s, meta = spectrum, spectrum.metadata
+    plan = fitting_strategy(meta["spt_num"], bands if bands is not None else meta.get("bands", "auto"),
+                            spt_mode if spt_mode is not None else meta.get("spt_mode", "joint"))
     blockers, notes, bands = [], [], []
     if (meta["release"], meta["product"], meta["calibration"]) != ("Gaia DR3", "mean_xp", "externally_calibrated"):
         blockers.append("The fit requires externally calibrated Gaia DR3 mean XP spectra.")
     if not np.array_equal(s.wave, np.arange(336., 1021., 2.)):
         blockers.append("The Fang model requires a 336–1020 nm grid sampled every 2 nm.")
-    if not 60 <= meta["spt_num"] <= 78:
-        blockers.append("The supported range of spectral types is K0–M8.")
-    if meta["spt_num"] + 2 > 78:
-        notes.append("The spectral-type prior is truncated at the M8 template boundary.")
+    if plan["route"] != "xp_continuum":
+        blockers.append(plan["reason"])
+    elif not 2400 <= meta["teff_k"] <= 10000:
+        blockers.append("The bolometric correction table covers 2400–10000 K. Check the external temperature.")
+    if plan["spt_mode"] == "joint" and plan["spt_support"] and (
+        meta["spt_num"] - 2 < 40 or meta["spt_num"] + 2 > 78
+    ):
+        notes.append("The spectral-type prior is truncated at the F0 or M8 limit.")
     try:
-        projection = broad_projection(s.wave, s.mask)
-        for i, bounds in enumerate([(700., 900.), *BROAD_WINDOWS]):
+        windows = plan["fit_windows_nm"]
+        projection = broad_projection(s.wave, s.mask, windows)
+        for i, bounds in enumerate([(700., 900.), *windows]):
             p = projection[:, i]
             value, error = float(p@s.flux), float(np.linalg.norm(p@s.factor))
             if error <= 0:
@@ -168,7 +177,8 @@ def inspect(spectrum):
     except ValueError as error:
         blockers.append(str(error))
     notes.append("Use archive flags and external observations to assess blending, neighbours, chromospheric emission and blue-end calibration.")
-    return dict(source_id=meta["source_id"], metadata=meta, profile=PROFILE,
+    method = f"fang25_{plan['band_set']}_{plan['spt_mode']}_v2" if plan["band_set"] else None
+    return dict(source_id=meta["source_id"], metadata=meta, profile=method, strategy=plan,
                 ready_for_fit=not blockers, blockers=blockers, notes=notes,
                 valid_wavelengths=int(s.mask.sum()), negative_valid_fluxes=int(np.sum(s.flux[s.mask] < 0)),
                 bands=bands, band_flux_unit="W m-2 nm-1", limits=LIMITS)
@@ -178,20 +188,24 @@ def _backend():
     from gaia_accretion.workflows.inference import infer_supported
     return FangXPBroadModel, infer_supported
 
-def fit(spectrum, output, seed=20260930):
+def fit(spectrum, output, seed=20260930, *, bands=None, spt_mode=None):
     from threadpoolctl import threadpool_limits
-    check = inspect(spectrum)
+    check = inspect(spectrum, bands, spt_mode)
     if not check["ready_for_fit"]:
         raise ValueError("；".join(check["blockers"]))
     cfg, cfg_path = profile()
     model_class, infer = _backend()
     meta = spectrum.metadata
-    support = [max(22., meta["spt_num"]-2), min(78., meta["spt_num"]+2)]
+    plan = check["strategy"]
+    support = plan["spt_support"]
+    cfg.update(model_id=check["profile"], fit_windows_nm=plan["fit_windows_nm"],
+               hyperparameter_policy=plan["reason"])
     package = Path(__file__).resolve().parents[1]
     code = sorted(package.rglob("*.py"))
     assets = [asset_path(key) for key in ("fang_template", "bc_table", "temperature_table")]
     assets += sorted(asset_path("slab_grid").glob("*.out"))
-    contract = dict(package_version=__version__, profile=PROFILE, config=cfg, metadata=meta, spt_sigma=.5, spt_support=support,
+    contract = dict(package_version=__version__, profile=check["profile"], config=cfg, metadata=meta, strategy=plan,
+                    spt_sigma=plan["spt_sigma"], spt_support=support,
                     seed=int(seed), posterior_draws=8000, source_config=str(cfg_path),
                     files={str(p):digest(p) for p in [*spectrum.files, cfg_path, *code, *assets]},
                     numeric_policy="one process; two grid workers; BLAS one thread", limits=LIMITS)
@@ -212,7 +226,7 @@ def fit(spectrum, output, seed=20260930):
             anchor = model.make_context(spectrum.flux, covariance, meta["spt_num"], meta["av_mag"], teff=meta["teff_k"])
             result = infer(model, anchor, meta["spt_num"], destination, int(seed), support)
             result.update(source_id=meta["source_id"], name=meta.get("name", meta["source_id"]),
-                          method_id=PROFILE, center_spt=meta["spt_num"], base_av=meta["av_mag"],
+                          method_id=check["profile"], strategy=plan, center_spt=meta["spt_num"], base_av=meta["av_mag"],
                           spt_support=support, elapsed_seconds=time.monotonic()-started,
                           run_contract_sha256=digest(destination/"run_contract.json"))
             write_json(destination/"summary.json", result)
@@ -253,17 +267,19 @@ def describe_result(summary, metadata, post=None, prediction=None, inspection=No
     checks = summary.get("checks", [])
     last = checks[-1] if checks else {}
     numerical = "not_recorded"
+    fixed = (summary.get("strategy") or {}).get("spt_mode") == "fixed"
     if checks:
-        numerical = "passed" if (last.get("maximum_branch_logz_change", math.inf) < .05
-                                  and last.get("mean_spt_change", math.inf) < .02
-                                  and last.get("max_r_av_logz_change", math.inf) < .05) else "failed"
+        spt_ok = fixed or (last.get("maximum_branch_logz_change", math.inf) < .05
+                           and last.get("mean_spt_change", math.inf) < .02)
+        numerical = "passed" if spt_ok and last.get("max_r_av_logz_change", math.inf) < .05 else "failed"
     metrics, flags = {}, []
     if post is not None:
         support = summary["spt_support"]
-        metrics = dict(p_spt_edge=float(np.mean((post["spt"] < support[0]+.25) | (post["spt"] > support[1]-.25))),
-                       p_av_upper=float(np.mean(post["positive_av_mag"] > summary["base_av"]+.55)),
+        metrics = dict(p_av_upper=float(np.mean(post["positive_av_mag"] > summary["base_av"]+.55)),
                        p_r_upper=float(np.mean(post["positive_r_red"] > 3/10**.1)))
-        flags.extend(name for key, name in [("p_spt_edge", "spt_support_boundary"), ("p_av_upper", "av_upper_boundary"), ("p_r_upper", "r_upper_boundary")] if metrics[key] > .1)
+        if not fixed:
+            metrics["p_spt_edge"] = float(np.mean((post["spt"] < support[0]+.25) | (post["spt"] > support[1]-.25)))
+        flags.extend(name for key, name in [("p_spt_edge", "spt_support_boundary"), ("p_av_upper", "av_upper_boundary"), ("p_r_upper", "r_upper_boundary")] if metrics.get(key, 0.) > .1)
     if prediction is not None:
         metrics["max_abs_band_residual_sigma"] = float(np.max(np.abs(prediction["band_residual_sigma"])))
         metrics["red_residual"] = float(prediction["red_fractional_residual"])
@@ -291,7 +307,7 @@ def describe_result(summary, metadata, post=None, prediction=None, inspection=No
             flags.append("stellar_parameters_"+stellar["catalogue_flag"])
     known_prior, prior_note, artifacts = [], PRIOR_NOTE, {}
     return dict(source_id=exact_id(summary["source_id"]), name=summary.get("name", summary["source_id"]),
-                method_id=summary.get("method_id"), metadata=metadata, numerical_status=numerical,
+                method_id=summary.get("method_id"), strategy=summary.get("strategy"), metadata=metadata, numerical_status=numerical,
                 numerical_checks=checks, p_zero=summary.get("p_zero"),
                 ln_bayes_factor=summary.get("log_bayes_factor_positive_over_zero"),
                 quantile_levels=LEVELS, quantities=quantities, diagnostic_flags=flags, diagnostic_metrics=metrics,

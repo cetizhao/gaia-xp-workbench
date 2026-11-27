@@ -48,16 +48,17 @@ def plot_result(destination, spectrum, post, prediction, summary):
         density.legend(fontsize=8)
     density.set(xlabel="log10 Facc (W m$^{-2}$)", ylabel="Positive-branch density",
                 title=f"P0 = {summary['p_zero']:.4g}; zero mass shown separately")
-    centers = np.mean(BROAD_WINDOWS, axis=1)
+    windows = (summary.get("strategy") or {}).get("fit_windows_nm", BROAD_WINDOWS)
+    centers = np.mean(windows, axis=1)
     residual.axhline(0, color=".3", lw=.8)
     residual.errorbar(centers, prediction["band_residual_sigma"], yerr=np.ones(len(centers)),
-                      xerr=np.diff(BROAD_WINDOWS, axis=1).ravel()/2, fmt="o", ms=3, color="#267cae")
+                      xerr=np.diff(windows, axis=1).ravel()/2, fmt="o", ms=3, color="#267cae")
     residual.set(xlabel="Fitted band center (nm)", ylabel="(Data - model) / sigma",
                  title="Correlated band residuals; marginal noise only, not independent chi-square", xlim=(336, 1000))
     for ax in (full, blue, density, residual):
         ax.spines[["top", "right"]].set_visible(False)
         ax.tick_params(labelsize=8)
-    fig.suptitle(f"{summary['name']} | Gaia DR3 {summary['source_id']}\nFang+25 / 16 broad bands; model-conditional inference", fontsize=11)
+    fig.suptitle(f"{summary['name']} | Gaia DR3 {summary['source_id']}\nFang+25 / {len(windows)} fitting bands", fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, .94))
     fig.savefig(destination/"spectrum_fit.png", dpi=160)
     plt.close(fig)

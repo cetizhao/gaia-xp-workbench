@@ -19,6 +19,8 @@ def parser():
     from gaia_accretion import __version__
     cli.add_argument("--version", action="version", version=f"gaia-xp-workbench {__version__}")
     commands = cli.add_subparsers(dest="command", required=True)
+    strategy = commands.add_parser("strategy", help="按外部光谱型查看拟合方案")
+    strategy.add_argument("--spt", required=True, help="单颗星的光谱型，例如 K2 或 M3.5")
     commands.add_parser("assets", help="资产清单、检查和本地导入；assets --help查看")
     for name in ("inspect", "fit"):
         sub = commands.add_parser(name, help="检查光谱输入" if name == "inspect" else "在新目录拟合单谱")
@@ -27,6 +29,9 @@ def parser():
         sub.add_argument("--output", type=Path, required=name == "fit", help="尚不存在的新目录")
         if name == "fit":
             sub.add_argument("--seed", type=int, default=20260930)
+    for sub in (strategy, commands.choices["inspect"], commands.choices["fit"]):
+        sub.add_argument("--bands", choices=("auto", "broad16", "blue17"), help="按光谱型选窗或显式对照两套波段")
+        sub.add_argument("--spt-mode", choices=("joint", "fixed"), help="联合拟合或固定外部光谱型")
     sub = commands.add_parser("review", help="读取完整运行并核验后验及摘要")
     sub.add_argument("--run", type=Path, required=True)
     sub.add_argument("--output", type=Path, help="可选新解读目录")
@@ -94,12 +99,14 @@ def main(argv=None):
     from threadpoolctl import threadpool_limits
     try:
         with threadpool_limits(limits=1):
-            if args.command in ("inspect", "fit"):
+            if args.command == "strategy":
+                result = work.fitting_strategy(args.spt, args.bands or "auto", args.spt_mode or "joint")
+            elif args.command in ("inspect", "fit"):
                 data = work.load_input(args.input, args.metadata)
                 if args.command == "fit":
-                    result = work.fit(data, args.output, args.seed)
+                    result = work.fit(data, args.output, args.seed, bands=args.bands, spt_mode=args.spt_mode)
                 else:
-                    result = work.inspect(data)
+                    result = work.inspect(data, args.bands, args.spt_mode)
                     if args.output:
                         destination = work.new_directory(args.output)
                         work.write_json(destination/"inspection.json", result)

@@ -188,7 +188,8 @@ def render_overview(destination, spectrum, prediction, posterior, report, contra
     with plt.rc_context(styles):
         fig = plt.figure(figsize=(16.54, 11.69))
         fig.text(.06, .967, _identity(report), fontsize=18, weight="bold")
-        fig.text(.06, .944, "Fang+25 native XP  /  16 broad bands  /  saved model-conditional inference", fontsize=11, color="#5c6f7c")
+        band_count = len(contract["config"]["fit_windows_nm"])
+        fig.text(.06, .944, f"Fang+25 native XP  /  {band_count} fitting bands", fontsize=11, color="#5c6f7c")
         fig.text(.06, .918, f"Numerical integration: {report.get('numerical_status', 'not recorded')}   |   "
                  f"Physical calibration: {report.get('physical_calibration', 'not recorded').replace('_', ' ')}   |   "
                  f"P0 = {_number(p0)}   |   ln BF = {_number(report.get('ln_bayes_factor'))}", fontsize=10)

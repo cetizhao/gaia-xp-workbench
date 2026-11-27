@@ -41,7 +41,7 @@ The following example illustrates the file format. Replace the example stellar p
 }
 ```
 
-The `source_id` must match the NPZ exactly and refers to the stated Gaia release. Spectral type is encoded as K0 = 60 and M0 = 70. For example, M3.75 is 73.75. New fits accept external spectral types from 60 to 78 (K0–M8). `av_mag` is nonnegative V-band extinction in magnitudes. Convert a K-band extinction before entering it here. `teff_k` is a positive effective temperature in kelvin, used in the bolometric correction for the model photosphere. Give the calibration and the sources of the priors in the reference fields.
+The `source_id` must match the NPZ exactly and refers to the stated Gaia release. Spectral type is encoded as K0 = 60 and M0 = 70. For example, M3.75 is 73.75. Supply either `spectral_type` (e.g. `"M3.75"`) or `spt_num`. The continuum fitter covers F0–M8 (40–78). For an independent temperature classification, use `--spt-mode fixed`. `av_mag` is nonnegative V-band extinction in magnitudes. Convert a K-band extinction before entering it here. `teff_k` is a positive effective temperature in kelvin, used in the bolometric correction for the model photosphere. Give the calibration and the sources of the priors in the reference fields.
 
 ## Optional luminosity and mass accretion rate
 

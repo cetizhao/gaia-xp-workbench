@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-How much of a young star’s blue light can be explained by accretion? The fitter combines a Fang photospheric template with a hydrogen accretion continuum, applies extinction and fits 16 broad bands of the Gaia DR3 mean BP/RP (XP) spectrum. It accepts young stars with an external spectral type of **K0–M8**. For each star, `report` produces an overview figure and an English HTML report that can include survey photometry and dated archival spectra.
+How much of a young star’s blue light can be explained by accretion? The fitter combines a Fang photospheric template with a hydrogen accretion continuum, applies extinction and uses the star’s external spectral type to select bands in its Gaia DR3 mean BP/RP (XP) spectrum. For each star, `report` produces an overview figure and an English HTML report that can include survey photometry and dated archival spectra.
 
 **Already have `report.html`?** Open it in a browser, even offline. If you have the saved fit directory, you can rebuild the report or add observations using the saved posterior. Only a new fit needs the Fang template.
 
@@ -70,7 +70,7 @@ A complete set reports `"status": "complete"` and `"checked_files": 1623`. The c
 .venv-gaia-xp/bin/gaia-xp fit --input spectrum.npz --metadata metadata.json --output runs/target
 ```
 
-**Why K0–M8?** The Fang templates span B2–M8. K0 is the earliest external spectral type accepted for a new fit. The main Corona Australis analysis used 41 K/M stars and treated three A stars as exploratory. Hotter photospheres are brighter in the blue and have intrinsic Balmer absorption, making a weak excess harder to separate. Their DR3 spectra can still be downloaded and compared. [Scientific scope](docs/scientific_scope.md)
+Run `gaia-xp strategy --spt K2` to see the actual band edges for any sky region. The F0 to early K scheme uses four bands between 386 and 474 nm (17 bands in total). K4–M8 stars use three bands over that interval (16 in total). The K4 boundary is a working choice. For hotter stars or stars later than M8 the command describes the photospheric models needed for interpretation. [Band intervals](docs/fitting_bands.png) · [Scientific scope](docs/scientific_scope.md)
 
 ## Read an accretion result
 

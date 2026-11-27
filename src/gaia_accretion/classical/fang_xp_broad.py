@@ -12,24 +12,21 @@ from .luminosity import PhotosphereCorrection
 from .luminosity_reference import ReferenceLuminosityModel, author_library
 
 
-# 左闭右开的宽波段避免共享端点。避开Balmer边缘过渡区与Halpha邻域。
-BROAD_WINDOWS = [
-    (340., 364.), (386., 414.), (414., 444.), (444., 474.),
-    (474., 514.), (514., 554.), (554., 594.), (594., 634.),
-    (678., 710.), (710., 746.), (746., 786.), (786., 826.),
-    (826., 866.), (866., 906.), (906., 946.), (946., 986.),
-]
+from .spectral_bands import BROAD16
+
+# 保留历史批次的公开名称与默认投影。
+BROAD_WINDOWS = list(BROAD16)
 
 
-def broad_projection(wave, valid=None):
-    """首列仅用于单位与r定义；其余16列才是实际似然观测量。"""
+def broad_projection(wave, valid=None, windows=BROAD16):
+    """首列仅用于单位与 r 定义，其余各列为选定的似然观测量。"""
     wave = np.asarray(wave, float)
     valid = np.ones(len(wave), bool) if valid is None else np.asarray(valid, bool)
     red = (wave >= 700) & (wave <= 900) & valid
     if red.sum() < 20:
         raise ValueError('Insufficient coverage of the 700–900 nm reference band.')
     columns = [red / red.sum()]
-    for lo, hi in BROAD_WINDOWS:
+    for lo, hi in windows:
         available = (wave >= lo) & (wave < hi)
         chosen = available & valid
         if chosen.sum() < 8 or chosen.sum() < .8 * available.sum():
@@ -44,8 +41,9 @@ class FangXPBroadModel(ReferenceLuminosityModel):
         self.settings = config
         self.wave = np.asarray(wave, float)
         self.valid_mask = np.ones(len(wave), bool) if valid_mask is None else np.asarray(valid_mask, bool)
-        self.projection = broad_projection(self.wave, self.valid_mask)
-        self.band_names = ['red700-900_unit_only'] + [f'F{a:g}-{b:g}' for a, b in BROAD_WINDOWS]
+        self.fit_windows = config.get('fit_windows_nm', BROAD16)
+        self.projection = broad_projection(self.wave, self.valid_mask, self.fit_windows)
+        self.band_names = ['red700-900_unit_only'] + [f'F{a:g}-{b:g}' for a, b in self.fit_windows]
         self.red = 0
         self.indices = np.arange(1, len(self.band_names))
         self.balmer_weight = 1.
