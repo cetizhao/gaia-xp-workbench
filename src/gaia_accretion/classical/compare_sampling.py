@@ -19,11 +19,10 @@ def integration_flags(row):
     return [name for name, triggered in checks.items() if triggered]
 
 
-def compare(spectrum, output, *, bands="auto", priors="catalogue", length=1.):
+def compare(spectrum, output, *, bands=None, priors="catalogue", length=1.):
     if priors not in ("catalogue", "blind") or length not in (.5, 1., 2.):
         raise ValueError("Select catalogue/blind priors and a correlation length of 0.5, 1 or 2 resolution elements.")
-    selected = "blue17" if priors == "blind" and bands == "auto" else bands
-    check = work.inspect(spectrum, selected, "joint")
+    check = work.inspect(spectrum, bands, "joint")
     if not check["ready_for_fit"]:
         raise ValueError(" / ".join(check["blockers"]))
     cfg, cfg_path = work.profile()

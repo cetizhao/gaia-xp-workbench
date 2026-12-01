@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-一颗年轻恒星的蓝端辐射中，有多少可以用吸积解释？程序将 Fang 光球模板与氢吸积连续谱叠加并施加消光，按外部光谱型选择波段，拟合 Gaia DR3 的 BP/RP（XP）平均光谱。每颗星可生成一张总览图和一份英文 HTML 报告，还可以加入巡天测光和标有观测时间的档案光谱，与 XP 拟合比较。
+一颗年轻恒星的蓝端辐射中，有多少可以用吸积解释？程序将 Fang 光球模板与氢吸积连续谱叠加并施加消光，用 16 个波段的平均通量密度拟合 Gaia DR3 的 BP/RP（XP）平均光谱。外部光谱型用于约束光球模板。每颗星可生成一张总览图和一份英文 HTML 报告，还可以加入巡天测光和标有观测时间的档案光谱，与 XP 拟合比较。
 
 **已经有 `report.html`？** 直接用浏览器打开，离线也能看。如果你有保存完整的拟合目录，可以用已有后验重画报告或补充其他观测。只有做新拟合才需要 Fang 模板。
 
@@ -70,7 +70,7 @@ py -3.12 -m venv .venv-gaia-xp
 .venv-gaia-xp/bin/gaia-xp fit --input spectrum.npz --metadata metadata.json --output runs/target
 ```
 
-运行 `gaia-xp strategy --spt K2` 可查看任一天区目标的波段边界。F0 到早于 K4 的星在 386–474 nm 取四段，共用 17 个波段。K4–M8 在同一区间取三段，共用 16 个波段。K4 分界仍需检验。对更热或晚于 M8 的星，命令说明解释其光谱所需的光球模型。[波段分布图](docs/fitting_bands.png) · [科学范围](docs/scientific_scope.zh-CN.md)
+运行 `gaia-xp strategy --spt K2` 可查看波段边界。F0 至 M8 默认统一用 16 个波段（`auto` 或 `broad16`）。如需检验分箱的影响，可显式指定 `--bands blue17`，将 386–474 nm 从三段细分为四段。两种方案覆盖相同波长。对更热或晚于 M8 的星，命令说明解释其光谱所需的光球模型。[波段分布图](docs/fitting_bands.png) · [科学范围](docs/scientific_scope.zh-CN.md)
 
 ## 怎样读吸积结果
 

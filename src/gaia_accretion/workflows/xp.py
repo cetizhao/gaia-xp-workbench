@@ -33,10 +33,12 @@ def parser():
         if name == "compare-sampling":
             sub.add_argument("--priors", choices=("catalogue", "blind"), default="catalogue")
             sub.add_argument("--correlation-length", type=float, choices=(.5, 1., 2.), default=1.)
-            sub.add_argument("--bands", choices=("auto", "broad16", "blue17"), default="auto")
-    for sub in (strategy, commands.choices["inspect"], commands.choices["fit"]):
-        sub.add_argument("--bands", choices=("auto", "broad16", "blue17"), help="按光谱型选窗或显式对照两套波段")
-        sub.add_argument("--spt-mode", choices=("joint", "fixed"), help="联合拟合或固定外部光谱型")
+    for name in ("strategy", "inspect", "fit", "compare-sampling"):
+        sub = commands.choices[name]
+        sub.add_argument("--bands", choices=("auto", "broad16", "blue17"),
+                         help="F0–M8 默认用 broad16，对照可选 blue17")
+        if name != "compare-sampling":
+            sub.add_argument("--spt-mode", choices=("joint", "fixed"), help="联合拟合或固定外部光谱型")
     sub = commands.add_parser("review", help="读取完整运行并核验后验及摘要")
     sub.add_argument("--run", type=Path, required=True)
     sub.add_argument("--output", type=Path, help="可选新解读目录")

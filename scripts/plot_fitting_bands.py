@@ -44,12 +44,12 @@ def compare_blue_bins(fig, examples):
 def main():
     with (DOCS/"data/fitting_band_spectra.csv").open(encoding="utf-8", newline="") as stream:
         records = list(csv.DictReader(stream))
-    examples = [("V1098 Sco", "blue17", "V1098 Sco  ·  G9.5", "F0 to earlier than K4", "2024 Aug 11"),
-                ("Sz 114", "broad16", "Sz 114  ·  M4.8", "K4 through M8", "2011 Apr 23")]
+    examples = [("Sz 114", "broad16", "Sz 114  ·  M4.8", "Default", "2011 Apr 23"),
+                ("V1098 Sco", "blue17", "V1098 Sco  ·  G9.5", "Optional", "2024 Aug 11")]
     fig, axes = plt.subplots(2,2,figsize=(13.,8.85),gridspec_kw={"width_ratios":[1.62,1.]})
     fig.subplots_adjust(left=.076,right=.984,bottom=.154,top=.596,hspace=.58,wspace=.14)
-    fig.text(.075,.948,"Continuum fitting bands by spectral type",fontsize=20,weight="semibold",color="#182c38")
-    fig.text(.076,.904,"Only 386–474 nm is divided differently. The other 13 bands are identical.",fontsize=12)
+    fig.text(.075,.948,"Gaia XP continuum fitting bands",fontsize=20,weight="semibold",color="#182c38")
+    fig.text(.076,.904,"The F0–M8 default uses 16 bands. The 17-band option subdivides the same 386–474 nm interval more finely.",fontsize=12)
     fig.text(.076,.865,"Wavelength in nm",fontsize=9,color="#54646c")
     compare_blue_bins(fig, examples)
     handles = [Line2D([],[],color=c,lw=w,ls=ls,label=t) for c,w,ls,t in STYLES.values()]

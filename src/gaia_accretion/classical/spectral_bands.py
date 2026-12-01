@@ -1,4 +1,4 @@
-"""Gaia XP 选窗由外部光谱型确定，整个参数积分使用同一组观测量。"""
+"""Gaia XP 连续谱拟合的波段和各光谱型可用的光球模板范围。"""
 import math
 import re
 from numbers import Real
@@ -52,7 +52,7 @@ def fitting_strategy(spt, bands="auto", spt_mode="joint"):
         return dict(plan, route="hot_star", reason="Use a hot-star photosphere with independent temperature, gravity and reddening, then assess the Balmer excess with a hot-star accretion model.")
     if spt > 78:
         return dict(plan, route="cool_atmosphere", reason="Use a young, low-gravity photosphere covering this subtype and check the optical excess against chromospheric emission. The Fang grid ends at M8.")
-    selected = ("blue17" if spt < 64 else "broad16") if bands == "auto" else bands
+    selected = "broad16" if bands == "auto" else bands
     windows = [list(pair) for pair in BAND_SETS[selected]]
     reason = ("Four bands between 386 and 474 nm sample the blue spectral shape."
               if selected == "blue17" else "Sixteen broad bands sample the blue excess and the red photospheric features.")

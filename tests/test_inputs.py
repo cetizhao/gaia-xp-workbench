@@ -19,22 +19,40 @@ def fixture():
     return wave, np.full(len(wave), 1e-15), np.ones(len(wave), bool), np.full((len(wave), 1), 1e-17), meta
 
 class SpectrumInputTests(unittest.TestCase):
-    def test_external_subtype_selects_bands_without_a_region(self):
+    def test_supported_subtypes_use_the_same_default_bands(self):
         wave, flux, mask, factor, meta = fixture()
         del meta["spt_num"]
-        for subtype, scheme, count in (("F5", "blue17", 17), ("K3.5", "blue17", 17),
-                                       ("K4", "broad16", 16), ("M7.5", "broad16", 16)):
+        for subtype in ("F0", "G5", "K3.5", "K4", "M8"):
             for region in ("Lupus", "Taurus", None):
                 info = work.inspect(work.validate_spectrum(wave, flux, mask, factor,
                                     dict(meta, spectral_type=subtype, region=region)), spt_mode="fixed")
                 self.assertTrue(info["ready_for_fit"])
-                self.assertEqual(info["strategy"]["band_set"], scheme)
-                self.assertEqual(len(info["bands"]), count + 1)
+                self.assertEqual(info["strategy"]["band_set"], "broad16")
+                self.assertEqual(len(info["strategy"]["fit_windows_nm"]), 16)
                 self.assertEqual(info["strategy"]["spt_support"], [info["metadata"]["spt_num"]]*2)
         for subtype in ("A2", "M8.5"):
             info = work.inspect(work.validate_spectrum(wave, flux, mask, factor, dict(meta, spectral_type=subtype)))
             self.assertFalse(info["ready_for_fit"])
             self.assertIsNone(info["strategy"]["band_set"])
+
+    def test_pointwise_comparison_respects_the_band_choice_for_both_priors(self):
+        from gaia_accretion.classical.compare_sampling import compare
+
+        wave, flux, mask, factor, meta = fixture()
+        meta["spt_num"] = 62.
+        # 同一处缺口截断三段方案的 414–444 nm、四段方案的 408–430 nm。
+        mask[(wave >= 414) & (wave < 430)] = False
+        for priors in ("catalogue", "blind"):
+            for metadata, kwargs, expected in (
+                    (meta, {}, "broad16"),
+                    (meta, {"bands": "blue17"}, "blue17"),
+                    (dict(meta, bands="blue17"), {}, "blue17"),
+                    (dict(meta, bands="blue17"), {"bands": "auto"}, "broad16")):
+                with self.subTest(priors=priors, kwargs=kwargs, metadata_bands=metadata.get("bands")):
+                    spectrum = work.validate_spectrum(wave, flux, mask, factor, metadata)
+                    with self.assertRaises(ValueError) as raised:
+                        compare(spectrum, None, priors=priors, **kwargs)
+                    self.assertEqual(work.inspect(spectrum, expected)["blockers"], [str(raised.exception)])
 
     def test_identity_never_roundtrips_through_float(self):
         for value in [6719035052475592576, 6.719035052475592e18, "6.719035e18", "00123"]:
