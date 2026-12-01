@@ -205,14 +205,12 @@ def calibrate_dr3(raw_path, source_id, destination, metadata_path=None):
     try:
         from gaiaxpy import calibrate
         from gaiaxpy.core.generic_functions import array_to_symmetric_matrix
-        from gaiaxpy.core.satellite import BANDS
-        import gaiaxpy.calibrator.calibrator as calibrator
+        from .covariance import design_and_merge
     except ImportError as error: raise RuntimeError('请安装 Gaia 下载附加依赖：pip install ".[gaia]"') from error
     if version('GaiaXPy')!='2.1.2': raise RuntimeError('本协方差适配器只验证了 GaiaXPy 2.1.2')
     row=coefficient_row(raw_path.read_bytes(),source_id)
     wave=np.arange(336.,1021.,2.)
-    objects,weights=calibrator.__generate_xp_matrices_and_merge('calibrator',wave,'v375wi','v142r')
-    design={str(b):objects[b].get_design_matrix() for b in BANDS};merge={str(b):np.asarray(weights[b]) for b in BANDS}
+    design,merge=design_and_merge(wave)
     flux,factor=factor_from_coefficients(row,design,merge,array_to_symmetric_matrix)
     official,_=calibrate(str(raw_path),sampling=wave,truncation=False,save_file=False)
     np.testing.assert_allclose(flux,official.iloc[0]['flux'],rtol=1e-6,atol=0)

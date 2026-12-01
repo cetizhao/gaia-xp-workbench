@@ -22,13 +22,18 @@ def parser():
     strategy = commands.add_parser("strategy", help="按外部光谱型查看拟合方案")
     strategy.add_argument("--spt", required=True, help="单颗星的光谱型，例如 K2 或 M3.5")
     commands.add_parser("assets", help="资产清单、检查和本地导入；assets --help查看")
-    for name in ("inspect", "fit"):
-        sub = commands.add_parser(name, help="检查光谱输入" if name == "inspect" else "在新目录拟合单谱")
+    for name, help_text in (("inspect", "检查光谱输入"), ("fit", "在新目录拟合单谱"),
+                            ("compare-sampling", "比较同谱的逐点拟合与波段均值")):
+        sub = commands.add_parser(name, help=help_text)
         sub.add_argument("--input", type=Path, required=True, help="单谱NPZ")
         sub.add_argument("--metadata", type=Path, required=True, help="配套JSON元数据")
-        sub.add_argument("--output", type=Path, required=name == "fit", help="尚不存在的新目录")
+        sub.add_argument("--output", type=Path, required=name != "inspect", help="尚不存在的新目录")
         if name == "fit":
             sub.add_argument("--seed", type=int, default=20260930)
+        if name == "compare-sampling":
+            sub.add_argument("--priors", choices=("catalogue", "blind"), default="catalogue")
+            sub.add_argument("--correlation-length", type=float, choices=(.5, 1., 2.), default=1.)
+            sub.add_argument("--bands", choices=("auto", "broad16", "blue17"), default="auto")
     for sub in (strategy, commands.choices["inspect"], commands.choices["fit"]):
         sub.add_argument("--bands", choices=("auto", "broad16", "blue17"), help="按光谱型选窗或显式对照两套波段")
         sub.add_argument("--spt-mode", choices=("joint", "fixed"), help="联合拟合或固定外部光谱型")
@@ -101,9 +106,13 @@ def main(argv=None):
         with threadpool_limits(limits=1):
             if args.command == "strategy":
                 result = work.fitting_strategy(args.spt, args.bands or "auto", args.spt_mode or "joint")
-            elif args.command in ("inspect", "fit"):
+            elif args.command in ("inspect", "fit", "compare-sampling"):
                 data = work.load_input(args.input, args.metadata)
-                if args.command == "fit":
+                if args.command == "compare-sampling":
+                    from gaia_accretion.classical.compare_sampling import compare
+                    result = compare(data, args.output, bands=args.bands, priors=args.priors,
+                                     length=args.correlation_length)
+                elif args.command == "fit":
                     result = work.fit(data, args.output, args.seed, bands=args.bands, spt_mode=args.spt_mode)
                 else:
                     result = work.inspect(data, args.bands, args.spt_mode)

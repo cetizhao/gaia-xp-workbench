@@ -12,6 +12,12 @@ In joint mode, the external spectral type sets the centre of a prior with standa
 
 The fitter obtains the posterior by evidence-weighted numerical integration and joint sampling. The corner plot shows degeneracies among model parameters. Chain convergence is a separate question for MCMC. This version runs no automatic prior-sensitivity comparison, so an apparently narrow interval may owe part of its width to the adopted priors.
 
+## Pointwise comparison
+
+`compare-sampling` fits the same masked Gaia DR3 mean spectrum twice. Both fits use the calibrated spectral directions supported by the GaiaXPy design matrix, with the published measurement covariance. One retains the wavelength samples in that space. The other uses 16 or 17 band means projected from the same spectrum and covariance. The comparison assumes a correlated template error of 5% of the local observed flux density, with a floor at 1% of the red mean. Its correlation length scales with the local approximate instrumental FWHM. Repeat with `--correlation-length 0.5` or `2` to check sensitivity to this assumption.
+
+The default uses the external SpT and extinction priors. For an independent test against ground-based classifications, use `--priors blind`, which uses uniform F0–M8 and 0–3 mag priors and 17 comparison bands by default. The `bands` and `points` entries of `comparison.json` report the 16th, 50th, 84th and 95th percentiles, including zero excess where applicable. Check the change from half to full integration and compare the interval with independent data. Ordinary `fit` uses the established band-mean configuration.
+
 ## Reported quantities
 
 | Field | Physical meaning |
